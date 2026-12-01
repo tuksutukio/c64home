@@ -926,6 +926,22 @@ has the per-drive coverage matrix.
   `22` for 6 files, `42` for 10, `5;` for 13, though every scratch was
   complete; a 1541 counted 13 correctly. Check the directory, not the count.
   (A reused counter at `$86`, per c64-anatomy-of-the-1541 p.144, is a guess.)
+- **After a reset the drive learns the disk ID from the track under the
+  head.** A 35-track format (ID `36`) over an older 40-track one (ID `40`):
+  with a reset before each one-track `d64copy`, reads beyond 36 alternated
+  between fine and `[Fatal] 29, DISK ID MISMATCH,18,00`, because each read
+  of the other ID leaves that ID learnt and the next failure leaves the head
+  on 18. Fix: seek 18 and `I` before each read beyond track 36. Reproduced by
+  hand on a 1541.
+- **A 35-track format leaves an old 40-track format's tracks 36–40 alone even
+  with cbmforng's demagnetize (`-c`)**, with their own ID (the trap above).
+  Only erasing 36–40 removes them. A leftover shows as tracks 36–40 reading
+  fine while 18/0 has no extended BAM (nothing at `$C0–$D3` SpeedDOS style or
+  `$AC–$BF` DolphinDOS style): a 35-track disk, not a 40-track one.
+- **A surface mark costs a sector or two per track,** at different sector
+  numbers on each track since sectors don't line up across tracks: a
+  new-old-stock disk with what looked like a fingerprint failed 21 sectors
+  over tracks 19–35, and 6 after cleaning with isopropanol (tested once).
 
 ### opencbm tools: tested quirks
 
@@ -963,6 +979,24 @@ has the per-drive coverage matrix.
   matches nothing and still answers `01, FILES SCRATCHED,00`.
 - **`cbmforng -r 2` prints the measured RPM** (e.g. `|297.31|`) while
   formatting: a free speed check (stock drives here: 300.5–301.3).
+- **On a damaged disk, read track by track, never the whole disk at once.**
+  A whole-disk `d64copy -r 0` hung after track 17 heading into unformatted
+  tracks, and the drive then answered nothing (`detect` empty,
+  `cbmctrl status 8` → `unknown status value: 170`) until a power cycle. One
+  track at a time (`d64copy -s T -e T -r 0 -E always`, a reset before each)
+  never took the drive down: unformatted tracks gave up in 5–7 s, and the
+  odd single-track hang (no output for 30 s) cleared with a reset.
+- **A one-track read returns a full-size image plus a per-sector error
+  table** in job-code terms: 1 = OK, 3 = no sync, 5 = data checksum; the rest
+  of a track after a no-sync sector comes back as 0 (not read).
+- **Retries off (`-r 0`) shows marginal sectors,** and repeatably: two
+  sectors failed once in a full read but read fine track by track; two
+  reads of one format gave exactly the same 21 bad sectors.
+- **`cbmforng -n` (no head bump) is safe only with the head known to be on
+  track 1.** Used once with the head left on 18, it took 24 s instead of
+  15–17 with the head rattling against the stop, the real track 18 kept its
+  old format (though the listing showed the new name), and tracks 24–30 had
+  errors on their last sector. Best reading: it took track 18 for track 1.
 
 ### 40-track disks
 
@@ -1006,3 +1040,9 @@ has the per-drive coverage matrix.
   connectors; prefer worn disks; keep a per-drive coverage matrix and mark
   cells stale when the code changes; run long unattended read loops with a
   watchdog.
+- **Quick disk health test: erase, format, then a track-by-track read with
+  retries off** (about 7 minutes on a 1541). Writing five patterns ($00,
+  $FF, $55, $AA, random) to every sector and reading each back twice (24
+  minutes) found nothing more, on two disks. Code: `check_disk_health` in
+  `../xum1541/diskmasher.py`; prototypes in `../xum1541/tools/trackread.py`
+  and `tools/health.py`.
