@@ -953,9 +953,9 @@ has the per-drive coverage matrix.
   `cbmread`/`cbmwrite` it can stall (once leaving the drive dead until a
   power cycle).
 - **Reset after every `d64copy` on a 1571:** it can leave the drive at 2 MHz
-  under its 1541-mode DOS (VIA 1 `$1801` bit 5 still set, believed to be the
-  1/2 MHz select; unconfirmed, drive-1571-service-manual-1986 p.12 shows the
-  line but not the pin). Directory reads work, but every file write fails
+  under its 1541-mode DOS (VIA 1 `$1801` bit 5, PA5, still set: the 1/2 MHz
+  select, per drive-1571-service-manual-1986 p.6 memory map and p.32
+  schematic; p.12 describes the line). Directory reads work, but every file write fails
   with `74,DRIVE NOT READY,18,00` until a reset.
 - **One opencbm process at a time:** a second fails at once with
   `LIBUSB_ERROR_ACCESS`, so stop a running `d64copy` before resetting.
