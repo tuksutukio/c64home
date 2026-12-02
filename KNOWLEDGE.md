@@ -862,7 +862,10 @@ has the per-drive coverage matrix.
   device is connected"; whether `auto` falls back because of it is
   unverified. Both early `d64copy` stalls were with two drives on the bus;
   one 1541 alone did 30 full reads in a row (82–83 s each, all images
-  identical). So "two devices cause stalls" is supported, not proven.
+  identical), and since then 10 rounds of writing an image (102 s) and
+  reading it back (82–84 s), every sector identical: 40 full transfers, no
+  stall. So "two devices cause stalls" is supported, not proven (the 1571
+  alone hasn't had its long run yet).
 - **Two drives on one unit number** answer together: a 1541 and a 1571 both
   on 8 gave ` 8: *unknown*, footprint=<@B@@>`. An unknown model with a
   footprint hints at a unit clash.
@@ -942,6 +945,32 @@ has the per-drive coverage matrix.
   numbers on each track since sectors don't line up across tracks: a
   new-old-stock disk with what looked like a fingerprint failed 21 sectors
   over tracks 19–35, and 6 after cleaning with isopropanol (tested once).
+  **A scratch is not dirt:** two bad sectors on tracks 1–2 under a real
+  scratch stayed after cleaning, and came back as 3 on the next format.
+  Cleaning helps with what sits on the surface, not damage to the coating.
+- **A disk marked bad may only have had a bad format.** Of four flippy sides
+  marked bad, three read perfectly (all 768 sectors) after an erase, a
+  40-track format with the head bump and a track-by-track read; the fourth
+  had a real scratch. Earlier `-n` formats (below) may explain some such
+  marks (a hypothesis).
+- **Editing 18/0 with sector jobs (e.g. renaming a disk) needs `I`
+  afterwards:** the DOS keeps the BAM in drive RAM and writes that copy back
+  with the next save, which would undo the edit. (Tested that the rename
+  with `I` works on a 1541; the undo without it wasn't tried.)
+
+### What's on a disk besides its files
+
+- **Games and demos with their own loader keep data that no file owns**,
+  loaded by track and sector: sectors the BAM marks used that no directory
+  chain reaches, and sectors on track 18 outside the directory chain. A
+  file-by-file copy or rebuild (c1541 `-write` of each file into a fresh
+  image) breaks such disks; a sector copy (`d64copy`, a `.d64`) keeps them.
+  Non-blank sectors the BAM marks *free* are normally leftovers of scratched
+  files. General C64 knowledge, not yet tested on a real game disk.
+- **Two directory entries at the same start sector** with the same type and
+  size are one file under two names (a common trick, e.g. a `*` entry); with
+  a different type they are damage, a cross-link (seen after the Copy/Rename
+  `71` failure above: a SEQ and a USR file both at 2/0).
 
 ### opencbm tools: tested quirks
 
@@ -997,6 +1026,15 @@ has the per-drive coverage matrix.
   15–17 with the head rattling against the stop, the real track 18 kept its
   old format (though the listing showed the new name), and tracks 24–30 had
   errors on their last sector. Best reading: it took track 18 for track 1.
+  **The formatter's own "OK" proves nothing after `-n`:** it reported
+  success, and the listing showed the new name until a reset recalibrated
+  the head. Others report the same (web-sourced, found by Pete, unchecked:
+  a Lemon64 thread "Open CBM disk write errors", 2024-06-12,
+  lemon64.com/forum/viewtopic.php?t=84838: `-n` formats right after
+  power-on failed, starting at a wrong physical track and writing track
+  numbers that don't match their place). OpenCBM's own docs only warn about
+  misaligned drives. After any doubtful format: erase, format with the bump,
+  read back track by track.
 
 ### 40-track disks
 
@@ -1046,3 +1084,10 @@ has the per-drive coverage matrix.
   minutes) found nothing more, on two disks. Code: `check_disk_health` in
   `../xum1541/diskmasher.py`; prototypes in `../xum1541/tools/trackread.py`
   and `tools/health.py`.
+- **Undo a directory rewrite by reordering, never by writing the old bytes
+  back.** A saved directory goes stale as soon as anything is saved or
+  scratched; written back, it points at reused sectors and cross-links them.
+  Instead compare the current entries (type, start sector, name, size) with
+  the backup's as a multiset, refuse if they differ, otherwise only reorder
+  the current entries (`undo_rearrange` in `../xum1541/diskmasher.py`,
+  tested on a 1541, refusals included).
