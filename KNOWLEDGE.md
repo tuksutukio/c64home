@@ -891,6 +891,43 @@ has the per-drive coverage matrix.
   1541-mode ROM. Assemble with ca65 + ld65.
 - **Write-protect sense:** `$1C00` bit 4 (0 = protected), readable with
   `cbmctrl download <unit> 0x1C00 1`.
+- **Why a damaged header hides an intact sector**
+  (c64-inside-commodore-dos p.405–409, checked against ROM 325302-01 +
+  901229-05 read off a 1541, identical to VICE's): before a job the
+  controller's SEAK (`$F3B1`) reads whichever header passes first and fails
+  the job with `$09` (27) if its checksum is bad; the read job's SRCH
+  (`$F510`) compares the whole GCR header, checksum and ID included (`$02`
+  otherwise). With retries `d64copy` gets past a bad passing header; a
+  single job doesn't.
+- **Reading damaged sectors with your own drive code:** find the header by
+  its sector and track GCR bits only (mask the checksum bits; the first
+  header GCR byte is `$52`), then read the data block's 326 GCR bytes
+  undecoded as the ROM does (256 to a buffer, 70 to `$01BA–$01FF`) and decode
+  on the host. On a damaged disk with known content this read everything
+  `d64copy` with retries did, plus one more sector, including a whole track
+  whose headers had bad checksums. Works the same on a 1571 in 1541 mode.
+- **The ROM's SYNC (`$F556`) times out after 20 ms**, so looping it to find a
+  header fails with `$03` when a job starts inside a longer sync-free
+  stretch. Wait a few revolutions yourself (65536 × 11 cycles ≈ 0.7 s);
+  then "no sync" really means a blank track.
+- **The 1-byte XOR checksum passes garbage about 1 in 256 times** (one
+  damaged sector "passed" across retries): also require every 5-bit GCR code
+  to be valid.
+- **A checksum-failed sector is right up to some byte and wrong from there
+  on**, at the same byte on every read and with every method in one drive
+  (the read losing step at a defect, it seems). Another drive breaks it
+  elsewhere: one damaged disk differed in 17 sectors between a 1541 and a
+  1571. So retries in one drive don't help; read in several drives and merge
+  the best of each.
+- **Check the ROM before uploading code:** the bytes such routines rely on
+  (`$F556` 24 bytes, `$F969` 16 bytes) are identical in the 1540, 1541,
+  1541-II, 1570 and both 1571 ROMs VICE 3.9 ships, and an M-R takes a
+  fraction of a second. **In a public repo keep SHA-256 sums of those
+  regions, not the bytes: the ROM is Commodore's.** Of 47 drive ROMs checked,
+  the regions also match in JiffyDOS, DolphinDOS, SpeedDOS and TurboAccess
+  (not TurboTrans), but speeders change the code around them (the job loop
+  `$F2B0–$F3B0` by 8–31 bytes, the job exit by 1–41): checking only entry
+  points lets them through; a check of the job loop would refuse them.
 
 ### Drive behaviour
 
@@ -957,6 +994,28 @@ has the per-drive coverage matrix.
   afterwards:** the DOS keeps the BAM in drive RAM and writes that copy back
   with the next save, which would undo the edit. (Tested that the rename
   with `I` works on a 1541; the undo without it wasn't tried.)
+- **An empty 1541:** `cbmctrl dir` answers `74,DRIVE NOT READY,00,00`;
+  after `I`, `21,READ ERROR,18,00` (2–3 s of retries with head movement);
+  later `dir` calls answer 74 at once until `I` or a disk change. A 1541
+  can't sense a disk, so an unformatted disk looks the same.
+- **Noticing a disk change:** a drive can't signal the host on the serial
+  bus, so the host must poll. The DOS's WPSW flag at `$1C` ("a change in the
+  write protect status", c64-inside-commodore-dos p.219; last state LWPT
+  `$1E`) is set by the ROM's END routine (`$F99C`) on every change of the
+  sensor and zeroed when the DOS reads the BAM (p.281). `cbmctrl download 8
+  0x1c 3` reads it without the motor; once a second is cheap. A drive reset
+  makes the DOS report a change by itself.
+- **The 1541's write-protect sensor, step by step:** a disk going in or out
+  always passes through "blocked" (`$1C00` bit 4 = 0), protected or not; an
+  empty drive reads 1, like a seated write-enabled disk (drive-sams-cd4-1541
+  p.17 agrees); the lever isn't sensed. So `$1C` catches every swap but can't
+  tell in from out. Old write-protect tabs can let light through: opaque tape
+  plus black marker worked.
+- **After disk swaps the DOS can keep the old disk's ID** and answer
+  `29, DISK ID MISMATCH,18,00` (then `18,01`) to a listing until `I`.
+- **A 1571 can fail to read a disk right after insertion** (no sync for
+  three turns, 3 of 4 insertions of one flippy side, while another 1571 read
+  it every time): likely the disk not gripped or turning. Reinsert.
 
 ### What's on a disk besides its files
 
@@ -1035,6 +1094,18 @@ has the per-drive coverage matrix.
   numbers that don't match their place). OpenCBM's own docs only warn about
   misaligned drives. After any doubtful format: erase, format with the bump,
   read back track by track.
+- **`cbmforng` on an empty drive exits 0** and prints `00, OK,00,00` plus a
+  statistics line for track 1: check a format with a listing, never by exit
+  code.
+- **`d64copy` reads track 18 through the DOS before every transfer**
+  (inferred: every one-track read on an empty drive failed after 4.4 s with
+  `[Fatal] 21,READ ERROR,18,00`, whatever track was asked). A disk with a
+  dead track 18 gives `d64copy` nothing; drive code (above) still can.
+- **`d64copy -r 5` rode out a disk pulled out twice mid-read** (682/683
+  sectors) and reported nothing; the `$1C` flag would show it, but a reset
+  at the end clears it.
+- **`LIBUSB_ERROR_ACCESS` from `cbmctrl detect` means another opencbm
+  process holds the adapter,** not "no drive": wait and ask again.
 
 ### 40-track disks
 
