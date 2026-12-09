@@ -1131,7 +1131,7 @@ has the per-drive coverage matrix.
 - **VICE with a real drive (OpenCBM device) on macOS doesn't work yet.** The
   official VICE 3.9 build has hardened runtime and won't load Homebrew's
   libopencbm; an ad hoc re-signed copy loads it, but `LOAD"$",8` gave
-  `?DEVICE NOT PRESENT`. Parked in `../xum1541/OPEN.md`.
+  `?DEVICE NOT PRESENT`. Parked in xum1541's open items.
 - **Testing hardware tools without hardware:** xum1541's `tests/` puts fake
   opencbm tools on `PATH` (`tests/fake_opencbm.py`: simulated drive memory
   and job queue running sector jobs against a real `.d64`, canned output
@@ -1142,7 +1142,7 @@ has the per-drive coverage matrix.
   still prints is crawling, not stalled. Retry once, after a reset, only
   repeatable operations (reads, full image writes, formats), never a partial
   file write, and show every stall and retry to the user. (`stream_cmd` and
-  `stream_retrying` in `../xum1541/diskmasher.py`.)
+  `stream_retrying` in `../xum1541/dm/cbm.py`.)
 - **Hardware test practice** used there (`../xum1541/HARDWARE-TESTS.md`,
   "Strategy"): confirm the disk in the drive is the agreed test disk before
   any write or format; batch each drive's tests to save the flimsy 6-pin DIN
@@ -1153,12 +1153,12 @@ has the per-drive coverage matrix.
   retries off** (about 7 minutes on a 1541). Writing five patterns ($00,
   $FF, $55, $AA, random) to every sector and reading each back twice (24
   minutes) found nothing more, on two disks. Code: `check_disk_health` in
-  `../xum1541/diskmasher.py`; prototypes in `../xum1541/tools/trackread.py`
+  `../xum1541/dm/health.py`; prototypes in `../xum1541/tools/trackread.py`
   and `tools/health.py`.
 - **Undo a directory rewrite by reordering, never by writing the old bytes
   back.** A saved directory goes stale as soon as anything is saved or
   scratched; written back, it points at reused sectors and cross-links them.
   Instead compare the current entries (type, start sector, name, size) with
   the backup's as a multiset, refuse if they differ, otherwise only reorder
-  the current entries (`undo_rearrange` in `../xum1541/diskmasher.py`,
+  the current entries (`undo_rearrange` in `../xum1541/dm/diredit.py`,
   tested on a 1541, refusals included).
