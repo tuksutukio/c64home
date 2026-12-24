@@ -36,8 +36,8 @@ Start with `c64home/README.md` (what c64home is, ground rules for sibling projec
 - **Web lookups are allowed** (Antti, 2026-10-10) when c64doc and c64home don't cover a specific
   problem, but local sources come first, and using them needs no record. Whenever you do go to the
   web, **tell Antti right away**: what you looked for, and where the local docs fell short (not
-  covered, unclear, contradictory, unreadable OCR). Also list each such gap in your next findings
-  file, so it can be closed locally. Anything taken from the web is handled like this:
+  covered, unclear, contradictory, unreadable OCR). List each such gap in your next findings
+  file, when Antti asks for one, so it can be closed locally. Anything taken from the web is handled like this:
   - Save what you used in your own project's `sources/` folder, with a note of the URL, the fetch
     date and what it was for. It stays local and is never pushed anywhere public.
   - Label facts that rest only on it as web-sourced. They're lower trust than the books until
@@ -63,7 +63,8 @@ Start with `c64home/README.md` (what c64home is, ground rules for sibling projec
 - **c64home is the source of truth for shared tooling and knowledge, and is read-only from sibling
   projects.** Use its tools by relative path (e.g. `../c64home/tools/select-u64.sh`), copy `lib/`
   code into your own project, and send reusable findings back as a new
-  `c64home/findings-<unix-timestamp>.md` (see c64home's README, "Ground rules for sibling/sub-projects").
+  `c64home/findings-<unix-timestamp>.md`, only on Antti's word, with "at Antti's request" in its
+  first lines (`claude-home/ORG.md`; c64home's README, "Ground rules for sibling/sub-projects").
 - Before writing a findings file, grep c64home's docs for each item and leave out what's already
   there. Details are under "What not to send" in `c64home/KNOWLEDGE.md`.
 - New Commodore projects go in a new folder here, referencing siblings by relative path. A project

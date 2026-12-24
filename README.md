@@ -48,8 +48,9 @@ of course — "read-only" means don't edit the copies living here, not
 is working *in this repo itself*; everywhere else contributes through one
 channel only:
 
-**Write raw, unfiltered findings to a new `findings-<unix-timestamp>.md`
-file in this repo's root** (e.g. `findings-1787187937.md` — `date +%s`
+**When Antti asks for it, write raw, unfiltered findings to a new
+`findings-<unix-timestamp>.md` file in this repo's root**, saying "at
+Antti's request" in its first lines (e.g. `findings-1787187937.md` — `date +%s`
 for the timestamp). Include source project name, context, and ideally a
 rough steer on where each finding likely belongs and how confident/
 reusable it seems — the actual review, sanitizing, and merge decision
